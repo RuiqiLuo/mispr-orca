@@ -9,7 +9,7 @@ import os
 
 from fireworks import Firework, Workflow
 
-from mispr.ml.utilities.model import validate_model_spec
+from mispr.ml.utilities.model import resolve_model_spec
 from mispr.ml.firetasks.predict import PredictESP
 from mispr.ml.utilities.context import to_pymatgen, build_mol_context
 from mispr.gaussian.utilities.metadata import get_mol_formula
@@ -24,6 +24,7 @@ def get_esp_charges_ml(
     name="esp_charges_calculation_ml",
     working_dir=None,
     model=None,
+    model_kwargs=None,
     **kwargs,
 ):
     """Define a workflow that predicts atomic partial charges with an ML model.
@@ -40,7 +41,13 @@ def get_esp_charges_ml(
             "esp_charges_calculation_ml".
         working_dir (str, optional): Working directory; defaults to the current
             working directory.
-        model (dict): ``{"entry": "package.module:ClassName", "kwargs": {...}}``.
+        model (dict or str): ``{"entry": "package.module:ClassName",
+            "kwargs": {...}}``, a built-in name (``"linear_regression"``,
+            ``"logistic_regression"``, ``"svm"``) or an entry string; see
+            ``mispr.ml.utilities.model.resolve_model_spec``.
+        model_kwargs (dict, optional): Keyword arguments for the model class
+            (e.g. ``{"per_atom": True}`` for the built-in models; per-atom
+            output is required for ESP).
         kwargs (keyword arguments): Additional kwargs passed to ``PredictESP``
             and ``Workflow`` (e.g. ``tag``); others are ignored.
 
@@ -52,9 +59,7 @@ def get_esp_charges_ml(
     """
     if mol_operation_type != "get_from_str":
         raise NotImplementedError("ML workflows currently accept SMILES only")
-    if model is None:
-        raise ValueError("a model must be provided")
-    validate_model_spec(model)
+    model = resolve_model_spec(model, model_kwargs)
     working_dir = working_dir or os.getcwd()
 
     mol_ctx = build_mol_context(mol)

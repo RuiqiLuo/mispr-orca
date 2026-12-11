@@ -9,7 +9,7 @@ import os
 
 from fireworks import Firework, Workflow
 
-from mispr.ml.utilities.model import validate_model_spec
+from mispr.ml.utilities.model import resolve_model_spec
 from mispr.ml.firetasks.predict import PredictBindingEnergy
 from mispr.ml.utilities.context import to_pymatgen, build_pair_context
 from mispr.gaussian.utilities.metadata import get_mol_formula
@@ -26,6 +26,7 @@ def get_binding_energies_ml(
     name="binding_energy_calculation_ml",
     working_dir=None,
     model=None,
+    model_kwargs=None,
     **kwargs,
 ):
     """Define a workflow that predicts the binding energy of two molecules with an ML model.
@@ -46,7 +47,12 @@ def get_binding_energies_ml(
             "binding_energy_calculation_ml".
         working_dir (str, optional): Working directory; defaults to the current
             working directory.
-        model (dict): ``{"entry": "package.module:ClassName", "kwargs": {...}}``.
+        model (dict or str): ``{"entry": "package.module:ClassName",
+            "kwargs": {...}}``, a built-in name (``"linear_regression"``,
+            ``"logistic_regression"``, ``"svm"``) or an entry string; see
+            ``mispr.ml.utilities.model.resolve_model_spec``.
+        model_kwargs (dict, optional): Keyword arguments for the model class
+            (e.g. ``{"task": "regression"}`` for the built-in SVM).
         kwargs (keyword arguments): Additional kwargs passed to
             ``PredictBindingEnergy`` and ``Workflow`` (e.g. ``tag``); others are
             ignored.
@@ -59,9 +65,7 @@ def get_binding_energies_ml(
         i != "get_from_str" for i in mol_operation_type
     ):
         raise NotImplementedError("ML workflows currently accept SMILES only")
-    if model is None:
-        raise ValueError("a model must be provided")
-    validate_model_spec(model)
+    model = resolve_model_spec(model, model_kwargs)
     working_dir = working_dir or os.getcwd()
 
     pair = build_pair_context(mol[0], mol[1], index[0], index[1], bond_order)
